@@ -1,0 +1,43 @@
+{
+  "name": "smp-checklist",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "demo": "node --import tsx scripts/demo.ts",
+    "dev": "vite --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build",
+    "pages:build": "wrangler pages functions build --outdir=.wrangler/build",
+    "pages:dev": "npm run build && wrangler pages dev dist --ip 127.0.0.1",
+    "provision": "node --import tsx scripts/provision.ts",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:e2e": "npm run build && playwright test",
+    "test:live": "node --import tsx tests/live.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "docx": "9.16.2",
+    "lucide-react": "0.577.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.16",
+    "@playwright/test": "1.66.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "fflate": "0.8.4",
+    "tailwindcss": "4.3.5",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "wrangler": "4.173.1"
+  }
+}
