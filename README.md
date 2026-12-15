@@ -1,6 +1,6 @@
 # Samarpana checklists
 
-Samarpana gives each domain a reusable checklist and turns the work recorded there into an editable handover guide. A club head sees all 13 domains. A domain head opens directly into their own checklist.
+Samarpana gives each domain a reusable checklist and turns the work recorded there into an editable handover guide. A club head sees all 13 domains and a private **Club Heads** checklist. It has the same workflow and appears in the consolidated handover guide. A domain head opens directly into their own checklist.
 
 ## Try it on Windows in two commands
 
@@ -23,9 +23,9 @@ The demo runs on this computer using embedded PostgreSQL (PGlite), local test se
 
 | Action | Domain head | Club head |
 | --- | --- | --- |
-| View, add, edit, delete and complete tasks | Own domain | All domains |
+| View, add, edit, delete and complete tasks | Own domain | All domains and Club Heads |
 | Generate a handover guide | Own domain | Any domain |
-| Generate Consolidated Report | No | All domains in one Word file |
+| Generate Consolidated Report | No | All 14 checklists in one Word file |
 
 - **All**, **Pending** and **Completed** filter the checklist. Both states always appear in a guide. Empty domains remain in the consolidated guide.
 - Completion records the signed-in head's profile name. Unchecking clears it. A later edit by someone else keeps the original completion name. Refresh after another head saves a change.
@@ -37,7 +37,7 @@ The demo runs on this computer using embedded PostgreSQL (PGlite), local test se
 Run commands in the project folder. If you already ran `npm.cmd ci`, the dependencies are installed.
 
 1. Create a fresh [Supabase project](https://supabase.com/dashboard). In Authentication, enable email and password sign-in. Disable **Allow new users to sign up** and anonymous sign-ins. There is no registration screen. Accounts without an administrator-created profile cannot see club data.
-2. In the Supabase SQL Editor, run the full contents of [001_checklists.sql](supabase/migrations/001_checklists.sql) once. Then run [seed.sql](supabase/seed.sql). The seed is repeatable. It adds 13 domains and leaves task lists empty for the heads to fill.
+2. In the Supabase SQL Editor, run [001_checklists.sql](supabase/migrations/001_checklists.sql), then [002_club_heads_checklist.sql](supabase/migrations/002_club_heads_checklist.sql), then [seed.sql](supabase/seed.sql). The seed adds 13 domains. Migration 002 adds the private Club Heads checklist.
 3. Copy the project's URL and **publishable key** from the project settings. Create the local configuration files once.
 
 ```powershell
@@ -70,6 +70,8 @@ SUPABASE_SERVICE_ROLE_KEY=replace-with-admin-secret
 ```
 
 Only public settings belong in variables starting with `VITE_`. Keep the admin key off Cloudflare. Never commit `.private`, `.env.local` or `.dev.vars`. The ZIP contains no reusable passwords or project keys.
+
+**Upgrading an existing Supabase project.** Run only [002_club_heads_checklist.sql](supabase/migrations/002_club_heads_checklist.sql) in the SQL Editor. It preserves existing tasks and accounts. Heads can use the new checklist with their current logins.
 
 ### Provision the 14 accounts
 
@@ -123,7 +125,7 @@ npm.cmd run test:e2e
 
 The automated browser test uses a separate local database under `.private/test` and resets only that test checklist. It does not touch the regular demo. If Chromium is already installed, set `$env:CHROMIUM_PATH` to the executable before running the browser test.
 
-For a **dedicated Supabase test project** with the generated accounts, run `npm.cmd run test:live`. It signs in all 14 users, checks database permissions and creates and removes a temporary task. To include the two forbidden report requests, start the Pages emulator in another terminal and run the following.
+For a **dedicated Supabase test project** with the generated accounts, run `npm.cmd run test:live`. It signs in all 14 users, checks database permissions and creates and removes a temporary task. To include the forbidden report requests, start the Pages emulator in another terminal and run the following.
 
 ```powershell
 $env:SMP_REPORT_URL = 'http://127.0.0.1:8788/api/report'
