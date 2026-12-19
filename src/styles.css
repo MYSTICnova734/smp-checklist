@@ -208,6 +208,13 @@
   border-radius: 6px;
   padding: 10px 12px;
 }
+.notice {
+  color: #1e3a5f;
+  background: #f1f6fc;
+  border: 1px solid #cfe0f5;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
 .table-wrap {
   border: 1px solid var(--border);
   border-radius: 10px;

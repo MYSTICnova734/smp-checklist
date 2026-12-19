@@ -1,12 +1,35 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { FormEvent } from 'react'
 import { ChevronRight, FileText, LogOut } from 'lucide-react'
+import { parseAuthCallback, type AuthFlowKind, type CallbackPayload } from '../shared/auth'
 import type { Guide, Workspace } from '../shared/types'
-import { configured, db, demo, loginDomain, readWorkspace, requestGuide } from './data'
+import {
+  clearAuthUrl,
+  configured,
+  consumeAuthCallback,
+  db,
+  demo,
+  getPendingPasswordFlow,
+  readWorkspace,
+  requestGuide,
+  setPendingPasswordFlow,
+  UnapprovedAccountError,
+} from './data'
+import {
+  ForgotPasswordView,
+  LinkErrorView,
+  LoginView,
+  SetPasswordView,
+  UnapprovedView,
+  VerifyLinkView,
+} from './Auth'
 import Tasks from './Tasks'
 import Report from './Report'
 import './styles.css'
+
+const initialCallback: CallbackPayload = configured
+  ? parseAuthCallback(window.location.href)
+  : { kind: 'none' }
 
 function Header({ name, logout }: { name?: string; logout?: () => void }) {
   return (
@@ -27,69 +50,6 @@ function Header({ name, logout }: { name?: string; logout?: () => void }) {
         )}
       </div>
     </header>
-  )
-}
-
-function Login() {
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  async function signIn(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const data = new FormData(e.currentTarget)
-    const name = String(data.get('login')).trim().toLowerCase()
-    setBusy(true)
-    setError('')
-    try {
-      const { error } = await db.auth.signInWithPassword({
-        email: name.includes('@') ? name : name + '@' + loginDomain,
-        password: String(data.get('password')),
-      })
-      if (error)
-        setError(
-          error.status === 429
-            ? 'Too many attempts. Try again later.'
-            : !error.status || error.status >= 500
-              ? 'Could not reach the sign-in service. Try again.'
-              : 'Incorrect username or password.',
-        )
-    } catch {
-      setError('Could not reach the sign-in service. Try again.')
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <>
-      <Header />
-      <main className="login">
-        <h1>Sign in</h1>
-        <p className="hint">For Samarpana club heads and domain heads.</p>
-        {configured ? (
-          <form onSubmit={signIn} className="mt-7 grid gap-5">
-            <label>
-              Username or email
-              <input name="login" autoCapitalize="none" autoComplete="username" required />
-            </label>
-            <label>
-              Password
-              <input type="password" name="password" autoComplete="current-password" required />
-            </label>
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
-            )}
-            <button className="primary mt-1" disabled={busy}>
-              {busy ? 'Signing in…' : 'Sign in'}
-            </button>
-          </form>
-        ) : (
-          <p role="alert" className="error mt-6">
-            Supabase is not configured. Follow the README to connect a project or run the local demo.
-          </p>
-        )}
-      </main>
-    </>
   )
 }
 
@@ -160,23 +120,26 @@ function Domains({
   )
 }
 
-function Home() {
+function Home({ email }: { email: string | null }) {
   const [data, setData] = useState<Workspace>()
   const [chosen, setChosen] = useState<string | null>(null)
   const [guide, setGuide] = useState<Guide>()
   const [dirty, setDirty] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [error, setError] = useState('')
+  const [unapproved, setUnapproved] = useState(false)
   const sequence = useRef(0)
   async function reload() {
     const request = ++sequence.current
     setError('')
+    setUnapproved(false)
     try {
       const snapshot = await readWorkspace()
       if (request === sequence.current) setData(snapshot)
     } catch (e) {
-      if (request === sequence.current)
-        setError(e instanceof Error ? e.message : 'Could not load your tasks.')
+      if (request !== sequence.current) return
+      if (e instanceof UnapprovedAccountError) setUnapproved(true)
+      else setError(e instanceof Error ? e.message : 'Could not load your tasks.')
     }
   }
   useEffect(() => {
@@ -195,8 +158,17 @@ function Home() {
     !dirty || window.confirm('Leave without downloading your edited guide? Your edits will be lost.')
   async function logout() {
     if (!canLeave()) return
+    setPendingPasswordFlow(null)
     const { error } = await db.auth.signOut({ scope: 'local' })
     if (error) setError('Could not sign out. Check your connection and try again.')
+  }
+  if (unapproved) {
+    return (
+      <>
+        <Header />
+        <UnapprovedView email={email} onLogout={logout} />
+      </>
+    )
   }
   const club = data?.profile.role === 'club_head'
   const domain = data?.domains.find((d) => d.id === (club ? chosen : data.profile.domain_id))
@@ -265,19 +237,175 @@ function Home() {
   )
 }
 
+type AuthView = 'login' | 'forgot' | 'verify' | 'set_password' | 'link_error'
+
 function App() {
-  const [user, setUser] = useState<string | null | undefined>(configured ? undefined : null)
+  const [session, setSession] = useState<{ id: string; email: string | null } | null | undefined>(
+    configured ? undefined : null,
+  )
+  const [view, setView] = useState<AuthView>(() => {
+    if (initialCallback.kind === 'error') return 'link_error'
+    if (initialCallback.kind === 'token_hash') return 'verify'
+    if (getPendingPasswordFlow()) return 'set_password'
+    return 'login'
+  })
+  const [flow, setFlow] = useState<AuthFlowKind | null>(() => {
+    if (initialCallback.kind !== 'none') return initialCallback.flow
+    return getPendingPasswordFlow()
+  })
+  const [linkError, setLinkError] = useState(() =>
+    initialCallback.kind === 'error' ? initialCallback.message : '',
+  )
+  const [pendingPayload, setPendingPayload] = useState<
+    Exclude<CallbackPayload, { kind: 'none' | 'error' }> | null
+  >(() => (initialCallback.kind === 'token_hash' ? initialCallback : null))
+  const [resolving, setResolving] = useState(
+    () => initialCallback.kind === 'pkce' || initialCallback.kind === 'tokens',
+  )
+  const [verifying, setVerifying] = useState(false)
+  const started = useRef(false)
+
   useEffect(() => {
     if (!configured) return
-    const { data } = db.auth.onAuthStateChange((_event, session) => setUser(session?.user.id ?? null))
+    const { data } = db.auth.onAuthStateChange((event, next) => {
+      setSession(next ? { id: next.user.id, email: next.user.email ?? null } : null)
+      if (event === 'PASSWORD_RECOVERY') {
+        setPendingPasswordFlow('recovery')
+        setFlow('recovery')
+        setView('set_password')
+        return
+      }
+      if (!next) {
+        setPendingPasswordFlow(null)
+        setView((current) => (current === 'set_password' ? 'login' : current))
+        return
+      }
+      const pending = getPendingPasswordFlow()
+      if (pending) {
+        setFlow(pending)
+        setView('set_password')
+      }
+    })
     return () => data.subscription.unsubscribe()
   }, [])
-  if (user === undefined)
+
+  useEffect(() => {
+    if (!configured || started.current) return
+    started.current = true
+    if (initialCallback.kind === 'error') {
+      clearAuthUrl()
+      return
+    }
+    if (initialCallback.kind === 'pkce' || initialCallback.kind === 'tokens') {
+      clearAuthUrl()
+      void consumeAuthCallback(initialCallback)
+        .then((res) => {
+          setFlow(res.flow)
+          setView('set_password')
+        })
+        .catch((err) => {
+          setLinkError(err instanceof Error ? err.message : 'Could not verify this link.')
+          setView('link_error')
+        })
+        .finally(() => setResolving(false))
+    }
+  }, [])
+
+  async function continueVerify() {
+    if (!pendingPayload) return
+    setVerifying(true)
+    clearAuthUrl()
+    try {
+      const res = await consumeAuthCallback(pendingPayload)
+      setPendingPayload(null)
+      setFlow(res.flow)
+      setView('set_password')
+    } catch (err) {
+      setPendingPayload(null)
+      setLinkError(err instanceof Error ? err.message : 'Could not verify this link.')
+      setView('link_error')
+    } finally {
+      setVerifying(false)
+    }
+  }
+
+  function backToLogin() {
+    clearAuthUrl()
+    setPendingPayload(null)
+    setLinkError('')
+    setView('login')
+  }
+
+  async function cancelPasswordSetup() {
+    setPendingPasswordFlow(null)
+    clearAuthUrl()
+    setView('login')
+    await db.auth.signOut({ scope: 'local' })
+  }
+
+  if (session === undefined || resolving)
     return (
       <p className="frame py-10" role="status">
         Loading…
       </p>
     )
-  return user ? <Home key={user} /> : <Login />
+  if (view === 'verify' && pendingPayload)
+    return (
+      <>
+        <Header />
+        <VerifyLinkView
+          flow={flow ?? 'recovery'}
+          busy={verifying}
+          onContinue={continueVerify}
+          onCancel={backToLogin}
+        />
+      </>
+    )
+  if (view === 'link_error')
+    return (
+      <>
+        <Header />
+        <LinkErrorView
+          flow={flow}
+          message={linkError}
+          onForgot={() => {
+            clearAuthUrl()
+            setLinkError('')
+            setView('forgot')
+          }}
+          onBack={backToLogin}
+        />
+      </>
+    )
+  if (view === 'set_password' && session)
+    return (
+      <>
+        <Header />
+        <SetPasswordView
+          flow={flow ?? 'recovery'}
+          email={session.email}
+          onComplete={() => {
+            setPendingPasswordFlow(null)
+            setView('login')
+          }}
+          onCancel={cancelPasswordSetup}
+        />
+      </>
+    )
+  if (view === 'forgot')
+    return (
+      <>
+        <Header />
+        <ForgotPasswordView onBack={backToLogin} />
+      </>
+    )
+  return session ? (
+    <Home key={session.id} email={session.email} />
+  ) : (
+    <>
+      <Header />
+      <LoginView onForgot={() => setView('forgot')} />
+    </>
+  )
 }
 createRoot(document.getElementById('root')!).render(<App />)
