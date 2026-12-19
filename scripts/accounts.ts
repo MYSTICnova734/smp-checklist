@@ -7,9 +7,11 @@ export type Account = Omit<Profile, 'id'> & { email: string; password: string }
 export type SeedDomain = Domain & { slug: string }
 
 export function generateAccounts(domains: SeedDomain[], suffix: string): Account[] {
-  if (!domains.length) throw new Error('No domains. Run supabase/seed.sql first.')
+  // The Club Heads checklist is for existing club head accounts.
+  const domainHeadDomains = domains.filter((domain) => domain.slug !== 'club_heads')
+  if (!domainHeadDomains.length) throw new Error('No domains. Run supabase/seed.sql first.')
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(suffix)) throw new Error('Check VITE_LOGIN_DOMAIN.')
-  return [null, ...domains].map((domain) => {
+  return [null, ...domainHeadDomains].map((domain) => {
     const username = (domain?.slug ?? 'club') + '_head'
     // Include each character class and at least 160 random bits.
     const parts = [...randomBytes(20).toString('base64url'), 'A', 'b', '7', '!']

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { createClient } from '@supabase/supabase-js'
 import type { Account } from '../scripts/accounts.ts'
+import type { Workspace } from '../shared/types.ts'
 
 if (existsSync('.env.local')) process.loadEnvFile('.env.local')
 const url = process.env.VITE_SUPABASE_URL!
@@ -36,7 +37,7 @@ for (const account of accounts) {
   assert(!res.error, 'Could not sign in as ' + account.username)
   const { data: workspace, error } = await client.rpc('read_workspace')
   assert(!error && workspace.profile.username === account.username)
-  assert.equal(workspace.domains.length, account.role === 'club_head' ? 13 : 1)
+  assert.equal(workspace.domains.length, account.role === 'club_head' ? 14 : 1)
   if (account.domain_id) assert.equal(workspace.domains[0].id, account.domain_id)
   clients.set(account.username, client)
 }
@@ -44,6 +45,9 @@ console.log('All 14 logins, roles, domain scopes, invalid login and anonymous ac
 const tech = clients.get('tech_head')!
 const design = clients.get('design_head')!
 const club = clients.get('club_head')!
+const workspace = (await club.rpc('read_workspace')).data as Workspace
+const clubChecklist = workspace.domains.find((domain) => domain.name === 'Club Heads')
+assert(clubChecklist, 'Club Heads checklist is missing. Apply migration 002.')
 const designId = accounts.find((a) => a.username === 'design_head')!.domain_id!
 const fields = {
   domain_id: designId,
@@ -64,7 +68,7 @@ try {
     tech.from('tasks').delete().eq('id', task.id).select('id'),
   ])
     assert.deepEqual((await q).data, [])
-  for (const scope of [null, designId]) {
+  for (const scope of [null, designId, clubChecklist.id]) {
     assert((await tech.rpc('report_source', { p_domain_id: scope })).error)
     if (endpoint) {
       const response = await fetch(endpoint, {
@@ -81,7 +85,8 @@ try {
   const one = await club.rpc('report_source', { p_domain_id: designId })
   assert.equal(one.data.length, 1)
   const all = await club.rpc('report_source', { p_domain_id: null })
-  assert.equal(all.data.length, 13)
+  assert.equal(all.data.length, 14)
+  assert(all.data.some((domain: { id: string }) => domain.id === clubChecklist.id))
   assert(JSON.stringify(all.data).includes(fields.title))
   assert(!JSON.stringify(all.data).includes('"deadline":'))
   const done = await club.from('tasks').update({ is_completed: true }).eq('id', task.id).select().single()
