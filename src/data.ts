@@ -10,7 +10,6 @@ import type { Guide, Source, Task, TaskFields, Workspace } from '../shared/types
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
-export const loginDomain = import.meta.env.VITE_LOGIN_DOMAIN || 'heads.example.org'
 export const demo = import.meta.env.MODE === 'demo'
 export const configured = !!url && !!key && !url.includes('your-project') && !key.startsWith('your-')
 export const db = createClient(configured ? url : 'http://127.0.0.1:54321', configured ? key : 'unset', {
