@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { MIN_PASSWORD_LENGTH, validateNewPassword, type AuthFlowKind } from '../shared/auth'
-import { configured, db, loginDomain, requestPasswordReset, updateAccountPassword } from './data'
+import { configured, db, requestPasswordReset, updateAccountPassword } from './data'
 
 export function LoginView({ onForgot, notice }: { onForgot: () => void; notice?: string }) {
   const [error, setError] = useState('')
@@ -9,12 +9,12 @@ export function LoginView({ onForgot, notice }: { onForgot: () => void; notice?:
   async function signIn(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
-    const name = String(data.get('login')).trim().toLowerCase()
+    const email = String(data.get('login')).trim().toLowerCase()
     setBusy(true)
     setError('')
     try {
       const { error } = await db.auth.signInWithPassword({
-        email: name.includes('@') ? name : name + '@' + loginDomain,
+        email,
         password: String(data.get('password')),
       })
       if (error)
@@ -23,7 +23,7 @@ export function LoginView({ onForgot, notice }: { onForgot: () => void; notice?:
             ? 'Too many attempts. Try again later.'
             : !error.status || error.status >= 500
               ? 'Could not reach the sign-in service. Try again.'
-              : 'Incorrect username or password.',
+              : 'Incorrect email or password.',
         )
     } catch {
       setError('Could not reach the sign-in service. Try again.')
@@ -44,8 +44,14 @@ export function LoginView({ onForgot, notice }: { onForgot: () => void; notice?:
           )}
           <form onSubmit={signIn} className="mt-7 grid gap-5">
             <label>
-              Username or email
-              <input name="login" autoCapitalize="none" autoComplete="username" required />
+              Email address
+              <input
+                type="email"
+                name="login"
+                autoCapitalize="none"
+                autoComplete="email"
+                required
+              />
             </label>
             <div>
               <label>
