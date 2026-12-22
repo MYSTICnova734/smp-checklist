@@ -14,6 +14,8 @@ test('migration and domain seed, access policies, attribution and report limits'
   const tech = ids.get('tech_head')!
   const design = ids.get('design_head')!
   const clubChecklist = domains.find((domain) => domain.slug === 'club_heads')!
+  const military = domains.find((domain) => domain.slug === 'military_relations')!
+  const militaryHead = ids.get('military_relations_head')!
   const read = async (id: string) =>
     (await asHead(db, id, 'select public.read_workspace() as data'))[0].data as Workspace
   const report = async (id: string, scope: string | null) =>
@@ -25,10 +27,10 @@ test('migration and domain seed, access policies, attribution and report limits'
       "insert into tasks(domain_id,title,description,deadline) values($1,'Build','Run the tests','2040-01-11') returning id",
       [domain],
     )
-  await t.test('14 accounts, 14 club checklists and one scope per domain head', async () => {
-    assert.equal(people.length, 14)
-    assert.equal(new Set(people.map((a) => a.password)).size, 14)
-    assert.equal((await read(club)).domains.length, 14)
+  await t.test('15 demo accounts, 15 club checklists and one scope per domain head', async () => {
+    assert.equal(people.length, 15)
+    assert.equal(new Set(people.map((a) => a.password)).size, 15)
+    assert.equal((await read(club)).domains.length, 15)
     assert.equal(people[0].domain_id, null)
     for (const a of people.slice(1)) {
       const view = await read(ids.get(a.username)!)
@@ -75,6 +77,30 @@ test('migration and domain seed, access policies, attribution and report limits'
       ])
     },
   )
+  await t.test('Military Relations migration is repeatable; own-domain CRUD, reports and isolation', async () => {
+    assert(military)
+    assert.equal(domains.filter((d) => d.name === 'Military Relations').length, 1)
+    const [{ id: militaryTask }] = await asHead(db, militaryHead,
+      "insert into tasks(domain_id,title,description,deadline) values($1,'Coordinate','Confirm the meeting','2040-01-11') returning id",
+      [military.id])
+    await db.exec(readFileSync('supabase/migrations/003_military_relations.sql', 'utf8'))
+    assert.equal((await read(club)).domains.find((d) => d.name === 'Military Relations')?.id, military.id)
+    assert.equal((await read(militaryHead)).domains[0].id, military.id)
+    await asHead(db, militaryHead, "update tasks set title='Coordinate revised', is_completed=true where id=$1", [militaryTask])
+    assert.equal((await read(militaryHead)).tasks[0].completed_by_name, 'Military Relations Head')
+    assert.equal((await report(militaryHead, military.id))[0].tasks[0].title, 'Coordinate revised')
+    const all = await report(club, null)
+    assert.equal(all.length, 15)
+    assert.equal(all.find((d) => d.id === military.id)?.tasks[0].id, militaryTask)
+    assert.deepEqual((await read(tech)).tasks.filter((t) => t.domain_id === military.id), [])
+    await assert.rejects(insert(military.id))
+    await assert.rejects(report(tech, military.id))
+    await assert.rejects(report(militaryHead, clubChecklist.id))
+    await assert.rejects(report(militaryHead, null))
+    assert.deepEqual(await asHead(db, tech, "update tasks set title='Blocked' where id=$1 returning id", [militaryTask]), [])
+    assert.deepEqual(await asHead(db, tech, 'delete from tasks where id=$1 returning id', [militaryTask]), [])
+    assert.deepEqual(await asHead(db, militaryHead, 'delete from tasks where id=$1 returning id', [militaryTask]), [{ id: militaryTask }])
+  })
   await t.test('other domains cannot list, insert, update, move or delete tasks', async () => {
     assert.deepEqual((await read(design)).tasks, [])
     await assert.rejects(insert(domains[1].id))
@@ -95,7 +121,7 @@ test('migration and domain seed, access policies, attribution and report limits'
       await asHead(db, club, 'update tasks set is_completed=true where id=$1', [id])
       assert.equal((await read(tech)).tasks.find((t) => t.id === id)?.completed_by_name, 'Club Head')
       const guide = await report(club, null)
-      assert.equal(guide.length, 14)
+      assert.equal(guide.length, 15)
       assert.equal(guide[0].tasks.length, 2)
       assert.equal(guide[1].tasks.length, 0)
       assert.doesNotMatch(JSON.stringify(guide), /2040|completed|deadline|"Club Head"|created_at/)

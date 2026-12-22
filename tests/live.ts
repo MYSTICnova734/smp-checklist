@@ -11,7 +11,8 @@ const url = process.env.VITE_SUPABASE_URL!
 const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY!
 const endpoint = process.env.SMP_REPORT_URL
 const saved = JSON.parse(readFileSync('.private/supabase-accounts.json', 'utf8'))
-assert(url && key && saved.project === url, 'Configure a matching Supabase test project.')
+assert(url && key && saved.project === url && process.env.SMP_TEST_PROJECT_URL === url,
+  'Use an isolated test project and explicitly confirm its URL with SMP_TEST_PROJECT_URL.')
 if (endpoint) {
   const dest = new URL(endpoint)
   assert(['127.0.0.1', 'localhost'].includes(dest.hostname), 'Only check the local Pages emulator.')
@@ -22,8 +23,10 @@ const create = () =>
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   })
 const clients = new Map<string, ReturnType<typeof create>>()
-assert.equal(accounts.length, 14)
-assert.equal(new Set(accounts.map((a) => a.password)).size, 14)
+assert(accounts.length > 1, 'Need a dedicated test roster with club and domain heads.')
+assert.equal(new Set(accounts.map((a) => a.password)).size, accounts.length)
+if (process.env.SMP_EXPECTED_ACCOUNT_COUNT)
+  assert.equal(accounts.length, Number(process.env.SMP_EXPECTED_ACCOUNT_COUNT))
 const anonymous = create()
 assert((await anonymous.rpc('read_workspace')).error, 'Anonymous read must be rejected.')
 assert((await anonymous.from('tasks').select('id')).error, 'Anonymous task read must be rejected.')
@@ -37,18 +40,31 @@ for (const account of accounts) {
   assert(!res.error, 'Could not sign in as ' + account.username)
   const { data: workspace, error } = await client.rpc('read_workspace')
   assert(!error && workspace.profile.username === account.username)
-  assert.equal(workspace.domains.length, account.role === 'club_head' ? 14 : 1)
+  assert.equal(workspace.domains.length, account.role === 'club_head' ? 15 : 1)
   if (account.domain_id) assert.equal(workspace.domains[0].id, account.domain_id)
   clients.set(account.username, client)
 }
-console.log('All 14 logins, roles, domain scopes, invalid login and anonymous access checked.')
-const tech = clients.get('tech_head')!
-const design = clients.get('design_head')!
-const club = clients.get('club_head')!
+console.log('All ' + accounts.length + ' test logins, roles, scopes and anonymous access checked.')
+const shared = accounts.find((a) => a.role === 'club_head')
+assert(shared, 'Missing shared club test account.')
+const club = clients.get(shared.username)!
 const workspace = (await club.rpc('read_workspace')).data as Workspace
+const techId = workspace.domains.find((d) => d.name === 'Tech')?.id
+const designId = workspace.domains.find((d) => d.name === 'Design')?.id
+const militaryId = workspace.domains.find((d) => d.name === 'Military Relations')?.id
+const techAccount = accounts.find((a) => a.domain_id === techId)
+const designAccount = accounts.find((a) => a.domain_id === designId)
+const militaryAccount = accounts.find((a) => a.domain_id === militaryId)
+assert(techId && designId && militaryId && techAccount && designAccount && militaryAccount,
+  'Test roster must include Tech, Design and Military Relations.')
+const tech = clients.get(techAccount.username)!
+const design = clients.get(designAccount.username)!
+const military = clients.get(militaryAccount.username)!
+assert.equal((await military.rpc('report_source', { p_domain_id: militaryId })).data?.length, 1)
+assert((await tech.rpc('report_source', { p_domain_id: militaryId })).error)
+assert((await military.rpc('report_source', { p_domain_id: null })).error)
 const clubChecklist = workspace.domains.find((domain) => domain.name === 'Club Heads')
 assert(clubChecklist, 'Club Heads checklist is missing. Apply migration 002.')
-const designId = accounts.find((a) => a.username === 'design_head')!.domain_id!
 const fields = {
   domain_id: designId,
   title: 'Temporary test ' + randomUUID(),
@@ -85,7 +101,8 @@ try {
   const one = await club.rpc('report_source', { p_domain_id: designId })
   assert.equal(one.data.length, 1)
   const all = await club.rpc('report_source', { p_domain_id: null })
-  assert.equal(all.data.length, 14)
+  assert.equal(all.data.length, 15)
+  assert(all.data.some((domain: { id: string }) => domain.id === militaryId))
   assert(all.data.some((domain: { id: string }) => domain.id === clubChecklist.id))
   assert(JSON.stringify(all.data).includes(fields.title))
   assert(!JSON.stringify(all.data).includes('"deadline":'))

@@ -1,0 +1,107 @@
+{
+  "club_head": {
+    "username": "replace_with_existing_club_username",
+    "email": "samarpana@pes.edu",
+    "display_name": "Club Head"
+  },
+  "domain_heads": [
+    {
+      "username": "replace_tech_username",
+      "email": "",
+      "display_name": "Replace with approved display name",
+      "domain": "tech",
+      "pending": true
+    },
+    {
+      "username": "replace_design_username",
+      "email": "",
+      "display_name": "Replace with approved display name",
+      "domain": "design",
+      "pending": true
+    },
+    {
+      "username": "replace_disco_username",
+      "email": "",
+      "display_name": "Replace with approved display name",
+      "domain": "disco",
+      "pending": true
+    },
+    {
+      "username": "replace_operations_username",
+      "email": "",
+      "display_name": "Replace with approved display name",
+      "domain": "operations",
+      "pending": true
+    },
+    {
+      "username": "replace_sponsorship_username",
+      "email": "",
+      "display_name": "Replace with approved display name",
+      "domain": "sponsorship",
+      "pending": true
+    },
+    {
+      "username": "replace_stage_infra_username",
+      "email": "",
+      "display_name": "Replace with approved display name",
+      "domain": "stage_infra",
+      "pending": true
+    },
+    {
+      "username": "replace_creatives_username",
+      "email": "",
+      "display_name": "Replace with approved display name",
+      "domain": "creatives",
+      "pending": true
+    },
+    {
+      "username": "replace_evm_username",
+      "email": "",
+      "display_name": "Replace with approved display name",
+      "domain": "evm",
+      "pending": true
+    },
+    {
+      "username": "replace_legal_aid_username",
+      "email": "",
+      "display_name": "Replace with approved display name",
+      "domain": "legal_aid",
+      "pending": true
+    },
+    {
+      "username": "replace_pr_c_username",
+      "email": "",
+      "display_name": "Replace with approved display name",
+      "domain": "pr_c",
+      "pending": true
+    },
+    {
+      "username": "replace_finance_username",
+      "email": "",
+      "display_name": "Replace with approved display name",
+      "domain": "finance",
+      "pending": true
+    },
+    {
+      "username": "replace_hospitality_username",
+      "email": "",
+      "display_name": "Replace with approved display name",
+      "domain": "hospitality",
+      "pending": true
+    },
+    {
+      "username": "replace_logistics_username",
+      "email": "",
+      "display_name": "Replace with approved display name",
+      "domain": "logistics",
+      "pending": true
+    },
+    {
+      "username": "replace_military_relations_username",
+      "email": "",
+      "display_name": "Replace with approved display name",
+      "domain": "military_relations",
+      "pending": true
+    }
+  ]
+}

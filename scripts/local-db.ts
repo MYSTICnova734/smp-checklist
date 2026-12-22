@@ -23,6 +23,7 @@ export async function openLocal(path?: string) {
   }
   await db.exec(readFileSync('supabase/seed.sql', 'utf8'))
   await db.exec(readFileSync('supabase/migrations/002_club_heads_checklist.sql', 'utf8'))
+  await db.exec(readFileSync('supabase/migrations/003_military_relations.sql', 'utf8'))
   const domains = (
     await db.query<SeedDomain>('select id,slug,name from public.domains order by position')
   ).rows

@@ -1,4 +1,5 @@
--- Safe to repeat. Only domain metadata is seeded. Heads supply the actual instructions.
+-- Base 13 domain rows. Apply migrations 002 and 003 for Club Heads and Military Relations.
+-- Fresh installations only: do not reseed a populated production database to add one domain.
 insert into public.domains(position, slug, name) values
  (1, 'tech', 'Tech'),
  (2, 'design', 'Design'),

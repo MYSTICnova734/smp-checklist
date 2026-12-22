@@ -252,7 +252,6 @@ async function handle(req: IncomingMessage) {
 
 process.env.VITE_SUPABASE_URL = origin
 process.env.VITE_SUPABASE_PUBLISHABLE_KEY = publicKey
-process.env.VITE_LOGIN_DOMAIN = suffix
 await build({ mode: 'demo', envFile: false, build: { outDir, emptyOutDir: true }, logLevel: 'warn' })
 const server = createServer(async (req, res) => {
   const result = await handle(req).catch(denied)
@@ -261,7 +260,7 @@ const server = createServer(async (req, res) => {
 })
 server.listen(port, '127.0.0.1', () => {
   console.log('Local demo available at ' + origin)
-  console.log('Open ' + accountFile + ' for your private usernames and passwords.')
+  console.log('Open ' + accountFile + ' for your private email addresses and passwords.')
 })
 async function stop() {
   server.close()

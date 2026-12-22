@@ -1,4 +1,28 @@
-# Verification report
+# Verification report — PR #3 compatibility follow-up
+
+**2026-12-21** — isolated checkout of PR #3 head `6024502c7537305c4b0bea7541f6a0152ea61f54`. The following is current evidence; the old report below is retained only as history.
+
+| Command or check | Actual result |
+| --- | --- |
+| Node / npm | Node 24.24.0 / npm 11.21.3 |
+| npm ci | Installed 178 packages |
+| Original PR npm test | 24 passed |
+| Updated npm test | 33 passed, 0 failed |
+| npm run build | TypeScript and Vite passed |
+| npm run pages:build | Compiled Worker successfully |
+| Auth browser test | Passed: full email login, recovery, reused and expired links, unapproved profile |
+| Checklist browser test | Passed on extended-timeout rerun and in the final 2/2 Playwright suite: 15 rows, Military Relations exactly once, role workflows, task lifecycle, editable individual and consolidated DOCX XML contents |
+| All 15 individual DOCX reports | Separate executable PGlite/Word XML check passed for each authorized scope, and consolidated report contained all 15 sample tasks; not manually opened in Word. |
+| Original PR/fixed UI assets | Built CSS and JS hashes identical; no UI/shared/runtime source edits |
+| Provision CLI loopback mock | 21 existing identities kept unchanged; one new account recovered after simulated interrupted profile insertion; read-only preview generated no credentials |
+| Repository history | 6 commits scanned; no private configuration paths or common secret-format matches (not a comprehensive security audit) |
+| Local Pages runtime | Not verified: wrangler pages dev compiled but could not start due to uv_interface_addresses system error in this environment |
+| Live Auth, SMTP, real RLS, 21 account identities and actual Pages deployment | Not run; requires dedicated test project and owner dashboard verification |
+
+Playwright's official Chromium download returned HTTP 403/reset, and the system executable was absent. Used a separate packaged Chromium 158 executable; no dependencies or lockfile changes. The first expanded checklist run reached final cleanup but exceeded its 70-second overall timeout; extended *only that test's* timeout to 150 seconds, then reran successfully. The current GitHub PR still has two failed Workers Builds checks. No production operations, email sends, merge or push were performed.
+
+## Historical package verification (not current PR evidence)
+
 
 ## What ran
 

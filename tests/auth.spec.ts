@@ -56,7 +56,7 @@ test('invite signup, reused/expired links, password recovery, and unapproved den
 
   // Log out and sign in with the newly chosen password.
   await page.getByRole('button', { name: 'Log out' }).click()
-  await page.getByLabel('Username or email').fill(tech.email)
+  await page.getByLabel('Email address').fill(tech.email)
   await page.getByLabel('Password').fill('TechNewPass!1')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { name: 'Tech checklist' })).toBeVisible()
@@ -89,7 +89,7 @@ test('invite signup, reused/expired links, password recovery, and unapproved den
   await expect(page.getByRole('status')).toContainText('If an account exists for that email')
   await page.getByRole('button', { name: 'Back to sign in' }).click()
 
-  // 6. Recovery link for club head -> reset password -> straight into all 13 domains -> re-login.
+  // 6. Recovery link for club head -> reset password -> straight into all 15 checklists -> re-login.
   const recoveryUrl = await mintDemoLink(baseURL!, club.email, 'recovery')
   await page.goto(recoveryUrl)
   await expect(page.getByRole('heading', { name: 'Reset password' })).toBeVisible()
@@ -97,13 +97,13 @@ test('invite signup, reused/expired links, password recovery, and unapproved den
   await page.getByLabel('New password').fill('ClubNewPass!2')
   await page.getByLabel('Confirm password').fill('ClubNewPass!2')
   await page.getByRole('button', { name: 'Save new password' }).click()
-  await expect(page.locator('tbody tr')).toHaveCount(13)
+  await expect(page.locator('tbody tr')).toHaveCount(15)
   await page.getByRole('button', { name: 'Log out' }).click()
 
-  await page.getByLabel('Username or email').fill(club.email)
+  await page.getByLabel('Email address').fill(club.email)
   await page.getByLabel('Password').fill('ClubNewPass!2')
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.locator('tbody tr')).toHaveCount(13)
+  await expect(page.locator('tbody tr')).toHaveCount(15)
   await page.getByRole('button', { name: 'Log out' }).click()
 
   // 7. Unapproved email (auth user with no public.profiles row) is denied cleanly.

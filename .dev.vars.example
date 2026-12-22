@@ -1,0 +1,6 @@
+# Copy to .dev.vars; keep local file private. Optional AI settings may stay empty.
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_PUBLISHABLE_KEY=your-publishable-key
+LLM_API_KEY=
+LLM_BASE_URL=
+LLM_MODEL=
